@@ -1,9 +1,8 @@
 // bb-plugin-pr-status — frontend.
 //
 // - Thread header: "Create PR" when the branch has none; otherwise a split
-//   button tinted by the PR's state — `#123` on the left (opens bb's GitHub
-//   PR tab, see lib/github-panel.ts), the
-//   next step on the right (Mark ready, Fix checks, Merge, Archive…). Right
+//   button tinted by the PR's state — `#123` on the left (opens the PR in
+//   the browser), the next step on the right (Mark ready, Fix checks, Merge, Archive…). Right
 //   click for copy / open actions. Or, when the "Display" setting asks for it
 //   or bb drops the plugin's own header slot, bb's shared header button
 //   (bb 0.49+; label and icon, no tint): `#123 · <next step>`, with open,
@@ -24,10 +23,8 @@ import {
   useRealtime,
   useRealtimeConnectionState,
   useRpc,
-  useSdk,
   useSettings,
   type BbNavigate,
-  type PluginBrowserBbSdk,
   type PluginComposerApi,
   type PluginComposerThreadRowStatus,
   type PluginThreadHeaderActionProps,
@@ -70,7 +67,6 @@ import {
   type HeaderCommand,
 } from "@/lib/header-actions";
 import { resolveDisplay, type Display, type DisplayCapabilities } from "@/lib/display";
-import { addGithubPrTab, openGithubPrTabViaHost } from "@/lib/github-panel";
 import { prCache, useCachedPr } from "@/lib/pr-cache";
 import { cn } from "@/lib/utils";
 
@@ -317,10 +313,17 @@ async function copy(text: string, what: string): Promise<void> {
   }
 }
 
+/**
+ * The PR in a browser tab. bb opens HTTP(S) links in the system browser and
+ * says false when it leaves the link to the page; `window.open` covers that.
+ */
+function openInBrowser(navigate: BbNavigate, url: string): void {
+  if (!navigate.openUrl(url)) window.open(url, "_blank", "noopener,noreferrer");
+}
+
 function PrHeaderAction({ threadId, isCompactViewport }: PluginThreadHeaderActionProps) {
   const { rpc, snapshot, refetch } = useThreadPr(threadId);
   const navigate = useBbNavigate();
-  const sdk = useSdk();
   const composer = useThreadComposer(threadId);
   const threadActions = experimental_useSidebarThreadActions();
   const [pending, setPending] = useState(false);
@@ -349,20 +352,6 @@ function PrHeaderAction({ threadId, isCompactViewport }: PluginThreadHeaderActio
         ),
       ),
     [run, rpc, threadId, composer, threadActions, refetch],
-  );
-
-  /** bb's "GitHub PR" tab when we can reach it, else the PR in a browser. */
-  const openPr = useCallback(
-    async (button: Element, url: string) => {
-      if (openGithubPrTabViaHost(button)) return;
-      try {
-        await addGithubPrTab(sdk, threadId);
-        toast.success("Added a “GitHub PR” tab to the thread panel");
-      } catch {
-        if (!navigate.openUrl(url)) window.open(url, "_blank", "noopener");
-      }
-    },
-    [sdk, threadId, navigate],
   );
 
   // Nothing known yet for this thread: hold the spot with a neutral block the
@@ -414,7 +403,7 @@ function PrHeaderAction({ threadId, isCompactViewport }: PluginThreadHeaderActio
             size="sm"
             className={cn("h-7 gap-1 rounded-r-none border px-2 font-mono", tint)}
             aria-label={`Open pull request #${pr.number}`}
-            onClick={(event) => void openPr(event.currentTarget, pr.url)}
+            onClick={() => openInBrowser(navigate, pr.url)}
           >
             <Icon name={KIND_ICON[kind]} className="size-3.5" />
             <span>#{pr.number}</span>
@@ -451,7 +440,7 @@ function PrHeaderAction({ threadId, isCompactViewport }: PluginThreadHeaderActio
           <Icon name="Copy" className="size-3.5" />
           Copy link
         </ContextMenuItem>
-        <ContextMenuItem onSelect={() => window.open(pr.url, "_blank", "noopener")}>
+        <ContextMenuItem onSelect={() => openInBrowser(navigate, pr.url)}>
           <Icon name="ExternalLink" className="size-3.5" />
           Open in browser
         </ContextMenuItem>
@@ -510,35 +499,7 @@ interface HeaderData {
   visible: boolean;
   snapshots: ReadonlyMap<string, PrSnapshot>;
   pending: ReadonlySet<string>;
-  run(threadId: string, command: HeaderCommand, hosts: OpenHosts): void;
-}
-
-/** What opening a PR from a thread action can use. */
-interface OpenHosts {
-  sdk: PluginBrowserBbSdk;
-  navigate: BbNavigate;
-  panel: { getTabs(): { tabs: readonly { key: string; title: string }[] }; selectTab(key: string): boolean };
-}
-
-const GITHUB_PR_TAB_TITLE = "GitHub PR";
-
-/**
- * bb's "GitHub PR" tab when it is open or can be added, else the PR in a
- * browser. A thread action gets no DOM node to find bb's own panel opener
- * from, so the tab is selected through the panel controller.
- */
-async function openPrFromAction(threadId: string, url: string, hosts: OpenHosts): Promise<void> {
-  const select = () => {
-    const tab = hosts.panel.getTabs().tabs.find((entry) => entry.title === GITHUB_PR_TAB_TITLE);
-    return tab !== undefined && hosts.panel.selectTab(tab.key);
-  };
-  if (select()) return;
-  try {
-    await addGithubPrTab(hosts.sdk, threadId);
-    if (!select()) toast.success("Added a “GitHub PR” tab to the thread panel");
-  } catch {
-    if (!hosts.navigate.openUrl(url)) window.open(url, "_blank", "noopener");
-  }
+  run(threadId: string, command: HeaderCommand, navigate: BbNavigate): void;
 }
 
 const NO_THREADS: readonly string[] = [];
@@ -569,9 +530,9 @@ function useHeaderData(threadIds: readonly string[], watch: boolean): HeaderData
   }, [threadIds, version]);
 
   const run = useCallback(
-    (threadId: string, command: HeaderCommand, hosts: OpenHosts) => {
+    (threadId: string, command: HeaderCommand, navigate: BbNavigate) => {
       if (command.type === "open") {
-        void openPrFromAction(threadId, command.url, hosts);
+        openInBrowser(navigate, command.url);
         return;
       }
       if (command.type === "copy_link") {
@@ -641,9 +602,7 @@ type ThreadActionSlot = (registration: {
   item: (input: {
     thread: { id: string; archivedAt: number | null };
     data: HeaderData;
-    sdk: PluginBrowserBbSdk;
     navigate: BbNavigate;
-    experimental_panel: OpenHosts["panel"];
   }) => { label: string; icon: string; detail?: string; disabled?: boolean; run: () => void } | null;
 }) => void;
 
@@ -657,18 +616,17 @@ function registerHeaderActions(slot: ThreadActionSlot): void {
       order,
       placement: "header",
       useData: id === "pr-next" ? useMainHeaderData : useSecondaryHeaderData,
-      item: ({ thread, data, sdk, navigate, experimental_panel }) => {
+      item: ({ thread, data, navigate }) => {
         if (!data.visible) return null;
         if (thread.archivedAt !== null && id !== "pr-next") return null;
         const button = headerButtons(data.snapshots.get(thread.id), data.pending.has(thread.id))[id];
         if (button === undefined) return null;
-        const hosts = { sdk, navigate, panel: experimental_panel };
         return {
           label: button.label,
           icon: button.icon,
           ...(button.detail === undefined ? {} : { detail: button.detail }),
           ...(button.disabled === true ? { disabled: true } : {}),
-          run: () => data.run(thread.id, button.command, hosts),
+          run: () => data.run(thread.id, button.command, navigate),
         };
       },
     });
