@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-pr-status",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "type": "module",
   "scripts": {
     "build": "bb plugin build .",
@@ -13,7 +13,7 @@
   },
   "bb": {
     "name": "PR Status",
-    "description": "See the pull request of the thread's branch in the header \u2014 checks, review, conflicts \u2014 and act on it in one click.",
+    "description": "See the pull request of the thread's branch in the header — checks, review, conflicts — and act on it in one click.",
     "branding": {
       "icon": "GitPullRequest"
     },
