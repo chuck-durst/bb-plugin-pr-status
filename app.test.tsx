@@ -170,13 +170,11 @@ describe("header", () => {
     await waitFor(() => expect(slot.inspection.sidebarActionCalls).toHaveLength(1));
   });
 
-  it("falls back to the browser when bb's GitHub tab is out of reach", async () => {
+  it("opens the PR in the browser from #42", async () => {
     const slot = renderHeader(snapshot(pr("ready")));
     fireEvent.click(await slot.findByRole("button", { name: "Open pull request #42" }));
     await waitFor(() =>
-      expect(slot.inspection.navigateCalls).toContainEqual(
-        expect.objectContaining({ method: "openUrl" }),
-      ),
+      expect(slot.inspection.navigateCalls).toContainEqual({ method: "openUrl", url: pr("ready").url }),
     );
   });
 });

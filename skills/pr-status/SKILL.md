@@ -17,8 +17,8 @@ of that upstream branch itself with `gh`.
 - No PR on a feature branch: **Create PR** sends the agent a prompt to commit,
   push and open a PR against the environment's merge base (or the default
   branch). Hidden on the default branch and outside git workspaces.
-- With a PR: `#<number>` opens bb's **GitHub PR** tab in the thread panel
-  (falls back to the browser); the right half is the next step.
+- With a PR: `#<number>` opens the PR on GitHub in a browser tab; the right
+  half is the next step.
   - Uncommitted files or unpushed commits in the workspace (open or draft PR;
     takes precedence over every other open state) → **Commit and push**: a
     prompt to commit the work and push the branch. Merge is refused until

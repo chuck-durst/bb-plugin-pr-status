@@ -33,8 +33,7 @@ one (commit, push, title, description), targeting the environment's merge base
 or the default branch. It is hidden on the default branch.
 
 With a PR, a split button tinted by the PR's state: `#123` on the left opens
-bb's own **GitHub PR** tab in the thread panel; the right half is the next
-step.
+the PR on GitHub in a browser tab; the right half is the next step.
 
 | State | Tint | Right half |
 | --- | --- | --- |
@@ -103,11 +102,6 @@ PR glyph back when the command stops.
 
 ## Limits
 
-- Opening bb's **GitHub PR** tab relies on bb internals: the SDK only lets a
-  plugin open its own panels, so `#123` walks up React's tree to the thread
-  view's own panel opener (`lib/github-panel.ts`). If a bb release changes
-  that, it falls back to adding the tab through the public
-  `sdk.threads.tabs` (tab added, not focused), then to the browser.
 - The sidebar follows bb's own per-row PR data, refreshed every 30 s while
   checks run: it can lag the header by up to ~30 s.
 - GitHub only (bb's PR lookup is GitHub-based). Failing-check logs are fetched

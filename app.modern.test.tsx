@@ -92,9 +92,7 @@ describe("on bb 0.49", () => {
     const input = (id: string) => ({
       thread: { id, archivedAt: null },
       data,
-      sdk: {},
-      navigate: {},
-      experimental_panel: {},
+      navigate: { openUrl: () => true },
     });
     const [next, open] = threadActions;
     expect(next!.item!(input("t1"))).toMatchObject({ label: "#42 · Fix checks", icon: "ToolCase" });
@@ -107,7 +105,7 @@ describe("on bb 0.49", () => {
     expect(run).toHaveBeenCalledWith(
       "t1",
       { type: "act", action: "fix_checks" },
-      expect.objectContaining({ panel: {} }),
+      expect.objectContaining({ openUrl: expect.any(Function) }),
     );
   });
 
